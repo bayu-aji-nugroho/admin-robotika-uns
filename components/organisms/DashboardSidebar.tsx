@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { SidebarHeader } from "@/components/molecules/SidebarHeader";
 import { NavSection } from "@/components/molecules/NavSection";
 import { NavItem } from "@/components/atoms/NavItem";
-import { Sliders, Users, BarChart3, ShieldCheck, CalendarClock, BookOpen, Bell, Eye, QrCode, ClipboardCheck } from "lucide-react";
+import { Sliders, Users, BarChart3, ShieldCheck, CalendarClock, BookOpen, Bell, Eye, QrCode, ClipboardCheck, Award } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { useLocalStorageValue } from "@/utils/useLocalStorageValue";
@@ -250,6 +250,15 @@ export function DashboardSidebar({
             icon={ClipboardCheck}
             href="/dashboard/penilaian"
             isActive={currentPath.startsWith("/dashboard/penilaian")}
+            isCollapsed={isCollapsed}
+          />
+
+          {/* Calon anggota diterima per tim */}
+          <NavItem
+            label="Anggota Diterima"
+            icon={Award}
+            href="/dashboard/diterima"
+            isActive={currentPath.startsWith("/dashboard/diterima")}
             isCollapsed={isCollapsed}
           />
 

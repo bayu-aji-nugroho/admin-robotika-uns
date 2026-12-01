@@ -235,6 +235,18 @@ export function ApplicantDetailCard({
         onUpdateDecision={handleUpdateDecision}
         acceptedDivisionId={acceptedDivisionId}
         onAcceptedDivisionChange={(newDivId) => {
+          // Peringatan jika sudah tersimpan diterima di divisi/tim lain
+          const saved = getInitialDecision(applicant.assessment_status) === "accepted" ? applicant.accepted_division_id : null;
+          const savedName = divisions.find((d) => d.id === saved)?.name;
+          if (
+            saved &&
+            savedName &&
+            newDivId !== saved &&
+            !window.confirm(`${applicant.full_name || "Calon anggota ini"} sudah masuk ${savedName}.
+
+Pindahkan ke divisi lain?`)
+          )
+            return;
           setAcceptedDivisionId(newDivId);
           handleSaveAssessment("accepted", newDivId, notes);
         }}
