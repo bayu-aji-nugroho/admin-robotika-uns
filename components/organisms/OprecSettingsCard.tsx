@@ -349,6 +349,16 @@ export function OprecSettingsCard({
               disabled={!canEdit}
               className="flex-1 px-3.5 py-2.5 bg-white dark:bg-zinc-950 border border-[#E4E4E7] dark:border-zinc-700/80 rounded-lg text-xs sm:text-sm text-[#18181b] dark:text-zinc-100 focus:border-[#B22234] focus:ring-1 focus:ring-[#B22234] focus:outline-hidden transition-colors"
             />
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setAnnouncement(toJakartaInputValue(new Date().toISOString()))}
+                title="Isi tanggal pengumuman dengan waktu sekarang (klik Simpan untuk menerapkan)"
+                className="px-3 py-2.5 text-xs font-semibold text-white bg-[#B22234] hover:bg-[#8B0000] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Umumkan Sekarang
+              </button>
+            )}
             {announcement && canEdit && (
               <button
                 type="button"

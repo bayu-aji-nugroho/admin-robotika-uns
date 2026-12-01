@@ -37,7 +37,7 @@ export default async function PengaturanOprecRoute() {
         .maybeSingle(),
       supabase
         .from("admin_settings")
-        .select("id, is_oprec, label, announcement_at, oprec_open_at, oprec_close_at, interview_booking_deadline, oprec_banner_color, updated_at")
+        .select("id, is_oprec, label, announcement_at, oprec_open_at, oprec_close_at, interview_booking_deadline, oprec_banner_color, grades_visible, updated_at")
         .eq("id", 1)
         .maybeSingle(),
       supabase
@@ -86,6 +86,7 @@ export default async function PengaturanOprecRoute() {
           oprec_close_at: null,
           interview_booking_deadline: null,
           oprec_banner_color: null,
+          grades_visible: false,
           updated_at: new Date().toISOString(),
         }
       }

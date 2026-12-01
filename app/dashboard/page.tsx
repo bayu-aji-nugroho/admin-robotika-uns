@@ -36,7 +36,7 @@ export default async function DashboardRoute() {
     supabase
       .from("view_registrations")
       .select(
-        "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at, angkatan, cv_storage_path"
+        "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at, angkatan, cv_storage_path, primary_division_id, secondary_division_id"
       )
       .order("created_at", { ascending: true }),
     supabase
@@ -55,7 +55,7 @@ export default async function DashboardRoute() {
     const fallbackResult = await supabase
       .from("registrations")
       .select(
-        "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at, angkatan, cv_storage_path"
+        "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at, angkatan, cv_storage_path, primary_division_id, secondary_division_id"
       )
       .order("created_at", { ascending: true });
     if (fallbackResult.data) {

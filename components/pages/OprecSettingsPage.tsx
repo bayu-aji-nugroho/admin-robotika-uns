@@ -2,6 +2,7 @@
 
 import React from "react";
 import { OprecSettingsCard } from "@/components/organisms/OprecSettingsCard";
+import { GradeTransparencyCard } from "@/components/organisms/GradeTransparencyCard";
 import {
   InterviewQuestionsEditor,
   DivisionOption,
@@ -22,6 +23,7 @@ interface OprecSettingsPageProps {
     oprec_close_at?: string | null;
     interview_booking_deadline?: string | null;
     oprec_banner_color?: string | null;
+    grades_visible?: boolean;
     updated_at?: string;
   };
   initialQuestions?: InterviewQuestionItem[];
@@ -57,6 +59,9 @@ export function OprecSettingsPage({
           updatedAt={initialSettings.updated_at}
           canEdit={canEditSettings}
         />
+
+        {/* Transparansi nilai ke dashboard calon anggota */}
+        <GradeTransparencyCard initialVisible={Boolean(initialSettings.grades_visible)} canEdit={canEditSettings} />
 
         {/* Pengecualian login SSO untuk calon anggota yang akun SSO-nya bermasalah */}
         {emailWhitelist && <ApplicantEmailWhitelistCard items={emailWhitelist} canEdit={canEditSettings} />}

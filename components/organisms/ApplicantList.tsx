@@ -21,6 +21,8 @@ export interface RegistrationItem {
   submitted_at?: string | null;
   angkatan?: string | null;
   cv_storage_path?: string | null;
+  primary_division_id?: string | null;
+  secondary_division_id?: string | null;
   /** Ditandai calon potensial (bintang) */
   starred?: boolean;
   starred_by_name?: string | null;
@@ -145,6 +147,9 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [selectedAngkatan, setSelectedAngkatan] = useState<string>("all");
+  const [selectedDivision, setSelectedDivision] = useState<string>("all");
+  // "1" = Pilihan 1, "2" = Pilihan 2, "any" = salah satunya
+  const [selectedPriority, setSelectedPriority] = useState<string>("any");
   const [openingCvId, setOpeningCvId] = useState<string | null>(null);
   const [onlyStarred, setOnlyStarred] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -173,18 +178,32 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
 
       const matchesAngkatan = selectedAngkatan === "all" || item.angkatan === selectedAngkatan;
 
-      return matchesSearch && matchesStatus && matchesAngkatan && (!onlyStarred || Boolean(item.starred));
+      const isFirst = item.primary_division_id === selectedDivision;
+      const isSecond = item.secondary_division_id === selectedDivision;
+      const matchesDivision =
+        selectedDivision === "all" ||
+        (selectedPriority === "1" ? isFirst : selectedPriority === "2" ? isSecond : isFirst || isSecond);
+
+      return (
+        matchesSearch && matchesStatus && matchesAngkatan && matchesDivision && (!onlyStarred || Boolean(item.starred))
+      );
     });
-  }, [registrations, searchQuery, selectedStatus, selectedAngkatan, onlyStarred]);
+  }, [registrations, searchQuery, selectedStatus, selectedAngkatan, selectedDivision, selectedPriority, onlyStarred]);
 
   const starredCount = registrations.filter((r) => r.starred).length;
   const hasActiveFilter =
-    searchQuery.trim() !== "" || selectedStatus !== "all" || selectedAngkatan !== "all" || onlyStarred;
+    searchQuery.trim() !== "" ||
+    selectedStatus !== "all" ||
+    selectedAngkatan !== "all" ||
+    selectedDivision !== "all" ||
+    onlyStarred;
 
   const handleResetFilter = () => {
     setSearchQuery("");
     setSelectedStatus("all");
     setSelectedAngkatan("all");
+    setSelectedDivision("all");
+    setSelectedPriority("any");
     setOnlyStarred(false);
   };
 
@@ -220,7 +239,7 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
       let { data, error } = await supabase
         .from("view_registrations")
         .select(
-          "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at, angkatan, cv_storage_path"
+          "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at, angkatan, cv_storage_path, primary_division_id, secondary_division_id"
         )
         .order("created_at", { ascending: true });
 
@@ -229,7 +248,7 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
         const fallback = await supabase
           .from("registrations")
           .select(
-            "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at, angkatan, cv_storage_path"
+            "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at, angkatan, cv_storage_path, primary_division_id, secondary_division_id"
           )
           .order("created_at", { ascending: true });
         if (!fallback.error && fallback.data) {
@@ -261,9 +280,9 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
       {/* 1. Integrated Toolbar (Search, Filter Hasil OPREC, Total Counter, Refresh) */}
       <div className="p-3.5 sm:p-4 border-b border-zinc-100 dark:border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#121215]">
         {/* Sisi Kiri: Search Input & Filter Dropdown */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 flex-1">
           {/* Search Input */}
-          <div className="relative flex-1">
+          <div className="relative flex-1 sm:min-w-[220px]">
             <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -320,6 +339,43 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
               ▼
             </div>
           </div>
+
+          {/* Filter Divisi + Pilihan ke- */}
+          <div className="relative sm:w-48 shrink-0">
+            <select
+              value={selectedDivision}
+              onChange={(e) => setSelectedDivision(e.target.value)}
+              aria-label="Filter divisi pilihan peserta"
+              className="w-full pl-3 pr-8 py-2 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/70 rounded-lg text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:border-[#B22234] focus:ring-1 focus:ring-[#B22234] focus:outline-hidden transition-colors cursor-pointer appearance-none"
+            >
+              <option value="all">Semua Divisi</option>
+              {divisions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400 text-[10px]">
+              ▼
+            </div>
+          </div>
+          {selectedDivision !== "all" && (
+            <div className="relative sm:w-36 shrink-0">
+              <select
+                value={selectedPriority}
+                onChange={(e) => setSelectedPriority(e.target.value)}
+                aria-label="Filter urutan pilihan divisi"
+                className="w-full pl-3 pr-8 py-2 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/70 rounded-lg text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:border-[#B22234] focus:ring-1 focus:ring-[#B22234] focus:outline-hidden transition-colors cursor-pointer appearance-none"
+              >
+                <option value="any">Pilihan 1 / 2</option>
+                <option value="1">Pilihan 1</option>
+                <option value="2">Pilihan 2</option>
+              </select>
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400 text-[10px]">
+                ▼
+              </div>
+            </div>
+          )}
 
           {/* Filter calon potensial (bintang) */}
           <button
