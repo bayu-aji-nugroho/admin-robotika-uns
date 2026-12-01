@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { Search, Filter, X, RotateCcw, RefreshCw, ChevronRight, FileDown, Star } from "lucide-react";
+import { Search, Filter, X, RotateCcw, RefreshCw, ChevronRight, FileDown, FileText, Star } from "lucide-react";
 import { StarToggle } from "@/components/atoms/StarToggle";
 import { fetchApplicantStars } from "@/utils/applicantStars";
 import { ExportPdfModal } from "@/components/organisms/ExportPdfModal";
@@ -19,6 +19,8 @@ export interface RegistrationItem {
   registration_code?: string | null;
   created_at?: string | null;
   submitted_at?: string | null;
+  angkatan?: string | null;
+  cv_storage_path?: string | null;
   /** Ditandai calon potensial (bintang) */
   starred?: boolean;
   starred_by_name?: string | null;
@@ -142,6 +144,8 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
     useState<RegistrationItem[]>(initialRegistrations);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
+  const [selectedAngkatan, setSelectedAngkatan] = useState<string>("all");
+  const [openingCvId, setOpeningCvId] = useState<string | null>(null);
   const [onlyStarred, setOnlyStarred] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
@@ -167,17 +171,40 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
       const matchesStatus =
         selectedStatus === "all" || hasilMeta.type === selectedStatus;
 
-      return matchesSearch && matchesStatus && (!onlyStarred || Boolean(item.starred));
+      const matchesAngkatan = selectedAngkatan === "all" || item.angkatan === selectedAngkatan;
+
+      return matchesSearch && matchesStatus && matchesAngkatan && (!onlyStarred || Boolean(item.starred));
     });
-  }, [registrations, searchQuery, selectedStatus, onlyStarred]);
+  }, [registrations, searchQuery, selectedStatus, selectedAngkatan, onlyStarred]);
 
   const starredCount = registrations.filter((r) => r.starred).length;
-  const hasActiveFilter = searchQuery.trim() !== "" || selectedStatus !== "all" || onlyStarred;
+  const hasActiveFilter =
+    searchQuery.trim() !== "" || selectedStatus !== "all" || selectedAngkatan !== "all" || onlyStarred;
 
   const handleResetFilter = () => {
     setSearchQuery("");
     setSelectedStatus("all");
+    setSelectedAngkatan("all");
     setOnlyStarred(false);
+  };
+
+  // Tab dibuka sinkron saat klik (agar tidak diblokir popup blocker), lalu diarahkan ke signed URL
+  const openCv = async (item: RegistrationItem) => {
+    if (!item.cv_storage_path || openingCvId) return;
+    const tab = window.open("", "_blank");
+    setOpeningCvId(item.id);
+    try {
+      const { data } = await createClient()
+        .storage.from("cv-uploads")
+        .createSignedUrl(item.cv_storage_path, 600);
+      if (data?.signedUrl && tab) tab.location.href = data.signedUrl;
+      else {
+        tab?.close();
+        alert("CV gagal dibuka. Coba lagi atau buka dari halaman rincian.");
+      }
+    } finally {
+      setOpeningCvId(null);
+    }
   };
 
   const updateStar = (id: string, starred: boolean, starredByName: string | null) =>
@@ -193,7 +220,7 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
       let { data, error } = await supabase
         .from("view_registrations")
         .select(
-          "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at"
+          "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at, angkatan, cv_storage_path"
         )
         .order("created_at", { ascending: true });
 
@@ -202,7 +229,7 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
         const fallback = await supabase
           .from("registrations")
           .select(
-            "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at"
+            "id, full_name, nim, primary_division_name, status, assessment_status, current_step, registration_code, created_at, submitted_at, angkatan, cv_storage_path"
           )
           .order("created_at", { ascending: true });
         if (!fallback.error && fallback.data) {
@@ -271,6 +298,23 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
               <option value="pending">Dipertimbangkan (Abu-abu)</option>
               <option value="incomplete">Belum Lengkap (Oranye)</option>
               <option value="rejected">Ditolak (Merah)</option>
+            </select>
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400 text-[10px]">
+              ▼
+            </div>
+          </div>
+
+          {/* Filter Angkatan */}
+          <div className="relative sm:w-40 shrink-0">
+            <select
+              value={selectedAngkatan}
+              onChange={(e) => setSelectedAngkatan(e.target.value)}
+              aria-label="Filter angkatan peserta"
+              className="w-full pl-3 pr-8 py-2 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/70 rounded-lg text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:border-[#B22234] focus:ring-1 focus:ring-[#B22234] focus:outline-hidden transition-colors cursor-pointer appearance-none"
+            >
+              <option value="all">Semua Angkatan</option>
+              <option value="2025">Angkatan 2025</option>
+              <option value="2026">Angkatan 2026</option>
             </select>
             <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400 text-[10px]">
               ▼
@@ -388,6 +432,12 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
                 </th>
                 <th
                   scope="col"
+                  className="py-3 px-2 w-24 text-center"
+                >
+                  CV
+                </th>
+                <th
+                  scope="col"
                   aria-label="Aksi"
                   className="py-3 pr-4 sm:pr-5 w-10 text-right"
                 >
@@ -474,7 +524,29 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
                       </div>
                     </td>
 
-                    {/* 6. Action Icon > (Indikator Klik) */}
+                    {/* 6. Shortcut CV */}
+                    <td className="py-3.5 px-2 text-center">
+                      {item.cv_storage_path ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openCv(item);
+                          }}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          disabled={openingCvId === item.id}
+                          title={`Buka CV ${item.full_name || item.nim} di tab baru`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#B22234] dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-md hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                        >
+                          <FileText className="w-3 h-3" />
+                          <span>{openingCvId === item.id ? "Membuka..." : "Cek CV"}</span>
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-zinc-400">-</span>
+                      )}
+                    </td>
+
+                    {/* 7. Action Icon > (Indikator Klik) */}
                     <td className="py-3.5 pr-4 sm:pr-5 text-right w-10">
                       <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-[#B22234] dark:group-hover:text-rose-400 group-hover:translate-x-1 transition-all inline-block" />
                     </td>
