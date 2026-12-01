@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { Search, Filter, X, RotateCcw, RefreshCw, ChevronRight, FileDown, FileText, Star } from "lucide-react";
 import { StarToggle } from "@/components/atoms/StarToggle";
-import { fetchApplicantStars } from "@/utils/applicantStars";
+import { fetchApplicantStars, fetchOtherUkm } from "@/utils/applicantStars";
 import { ExportPdfModal } from "@/components/organisms/ExportPdfModal";
 import { createClient } from "@/utils/supabase/client";
 import { useRouter } from "next/navigation";
@@ -26,6 +26,8 @@ export interface RegistrationItem {
   /** Ditandai calon potensial (bintang) */
   starred?: boolean;
   starred_by_name?: string | null;
+  /** Dicentang admin: juga ikut UKM lain */
+  joins_other_ukm?: boolean;
 }
 
 export type DecisionStatusType = "accepted" | "rejected" | "pending" | "incomplete";
@@ -138,9 +140,11 @@ interface ApplicantListProps {
   divisions?: { id: string; name: string }[];
   /** Boleh memberi/mencabut bintang (semua admin kecuali Viewer) */
   canStar?: boolean;
+  /** Boleh mencentang "ikut UKM lain" (hak Nilai pendaftar, sesuai RLS assessments) */
+  canMarkUkm?: boolean;
 }
 
-export function ApplicantList({ initialRegistrations, divisions = [], canStar = false }: ApplicantListProps) {
+export function ApplicantList({ initialRegistrations, divisions = [], canStar = false, canMarkUkm = false }: ApplicantListProps) {
   const router = useRouter();
   const [registrations, setRegistrations] =
     useState<RegistrationItem[]>(initialRegistrations);
@@ -231,6 +235,24 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
       prev.map((r) => (r.id === id ? { ...r, starred, starred_by_name: starredByName } : r))
     );
 
+  const [savingUkmId, setSavingUkmId] = useState<string | null>(null);
+  const toggleOtherUkm = async (item: RegistrationItem) => {
+    if (!canMarkUkm || savingUkmId) return;
+    const next = !item.joins_other_ukm;
+    const setFlag = (v: boolean) =>
+      setRegistrations((prev) => prev.map((r) => (r.id === item.id ? { ...r, joins_other_ukm: v } : r)));
+    setFlag(next); // optimistis
+    setSavingUkmId(item.id);
+    const { error } = await createClient()
+      .from("assessments")
+      .upsert({ applicant_id: item.id, joins_other_ukm: next }, { onConflict: "applicant_id" });
+    setSavingUkmId(null);
+    if (error) {
+      setFlag(!next);
+      alert(`Gagal menyimpan tanda UKM lain: ${error.message}`);
+    }
+  };
+
   const handleRefresh = async () => {
     if (isRefreshing) return;
     try {
@@ -258,12 +280,13 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
       }
 
       if (!error && data) {
-        const stars = await fetchApplicantStars(supabase);
+        const [stars, otherUkm] = await Promise.all([fetchApplicantStars(supabase), fetchOtherUkm(supabase)]);
         setRegistrations(
           (data as RegistrationItem[]).map((r) => ({
             ...r,
             starred: stars.has(r.id),
             starred_by_name: stars.get(r.id) ?? null,
+            joins_other_ukm: otherUkm.has(r.id),
           }))
         );
       }
@@ -494,6 +517,13 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
                 </th>
                 <th
                   scope="col"
+                  title="Apakah juga ikut UKM lain?"
+                  className="py-3 px-2 w-20 text-center"
+                >
+                  UKM Lain
+                </th>
+                <th
+                  scope="col"
                   aria-label="Aksi"
                   className="py-3 pr-4 sm:pr-5 w-10 text-right"
                 >
@@ -600,6 +630,19 @@ export function ApplicantList({ initialRegistrations, divisions = [], canStar = 
                       ) : (
                         <span className="text-[11px] text-zinc-400">-</span>
                       )}
+                    </td>
+
+                    {/* UKM lain (dicentang admin) */}
+                    <td className="py-3.5 px-2 text-center" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(item.joins_other_ukm)}
+                        onChange={() => toggleOtherUkm(item)}
+                        disabled={!canMarkUkm || savingUkmId === item.id}
+                        title="Apakah juga ikut UKM lain?"
+                        aria-label={`${item.full_name || item.nim} juga ikut UKM lain`}
+                        className="w-4 h-4 accent-[#B22234] cursor-pointer disabled:cursor-default"
+                      />
                     </td>
 
                     {/* 7. Action Icon > (Indikator Klik) */}

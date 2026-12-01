@@ -3,8 +3,8 @@ import { createClient } from "@/utils/supabase/server";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { getAdminAccess } from "@/utils/adminAccess";
-import { fetchApplicantStars } from "@/utils/applicantStars";
+import { getAdminAccess, hasPermission } from "@/utils/adminAccess";
+import { fetchApplicantStars, fetchOtherUkm } from "@/utils/applicantStars";
 
 export const instant = false;
 
@@ -68,11 +68,16 @@ export default async function DashboardRoute() {
     redirect(`/?error=unauthorized_email&email=${encodeURIComponent(user.email)}`);
   }
 
-  const [access, stars] = await Promise.all([getAdminAccess(supabase, user.email), fetchApplicantStars(supabase)]);
+  const [access, stars, otherUkm] = await Promise.all([
+    getAdminAccess(supabase, user.email),
+    fetchApplicantStars(supabase),
+    fetchOtherUkm(supabase),
+  ]);
   const withStars = (registrations || []).map((r) => ({
     ...r,
     starred: stars.has(r.id),
     starred_by_name: stars.get(r.id) ?? null,
+    joins_other_ukm: otherUkm.has(r.id),
   }));
 
   return (
@@ -80,6 +85,7 @@ export default async function DashboardRoute() {
       initialRegistrations={withStars}
       divisions={divisionsResult.data || []}
       canStar={Boolean(access && !access.isViewer)}
+      canMarkUkm={Boolean(access && hasPermission(access, "applicants.assess"))}
     />
   );
 }

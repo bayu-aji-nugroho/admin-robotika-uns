@@ -16,3 +16,9 @@ export async function fetchApplicantStars(supabase: SupabaseClient): Promise<Map
   );
   return new Map(rows.map((r) => [r.applicant_id, (r.starred_by && nameById.get(r.starred_by)) || "Admin"]));
 }
+
+/** Id pendaftar yang ditandai admin juga ikut UKM lain. */
+export async function fetchOtherUkm(supabase: SupabaseClient): Promise<Set<string>> {
+  const { data } = await supabase.from("assessments").select("applicant_id").eq("joins_other_ukm", true);
+  return new Set(((data || []) as { applicant_id: string }[]).map((r) => r.applicant_id));
+}
