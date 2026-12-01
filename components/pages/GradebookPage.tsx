@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ClipboardCheck, Loader2, MessageSquare, Plus, Trash2 } from "lucide-react";
+import { ClipboardCheck, FileText, Loader2, MessageSquare, Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import {
   ATTENDANCE_BADGE_CLASS,
@@ -31,6 +31,7 @@ interface Candidate {
   nim: string | null;
   fakultas: string | null;
   prodi: string | null;
+  cv_storage_path: string | null;
 }
 
 /** Kolom pertemuan: acara divisi (dari scan QR & status di halaman acara) */
@@ -72,7 +73,7 @@ async function loadGradebook(divisionId: string): Promise<GradebookData> {
   const [cands, events, items] = await Promise.all([
     supabase
       .from("applicant_divisions")
-      .select("applicants!inner(id, full_name, nim, fakultas, prodi, status)")
+      .select("applicants!inner(id, full_name, nim, fakultas, prodi, cv_storage_path, status)")
       .eq("division_id", divisionId)
       .eq("priority", 1)
       .eq("applicants.status", "submitted"),
@@ -133,6 +134,7 @@ export function GradebookPage({ divisions, defaultDivision, canAssess }: Gradebo
   const [error, setError] = useState<string | null>(null);
   const [newItem, setNewItem] = useState("");
   const [savingItem, setSavingItem] = useState(false);
+  const [openingCvId, setOpeningCvId] = useState<string | null>(null);
   // Waktu "sekarang" ditetapkan sekali agar render tetap murni
   const [now] = useState(() => Date.now());
 
@@ -204,6 +206,25 @@ export function GradebookPage({ divisions, defaultDivision, canAssess }: Gradebo
     const { error: err } = await createClient().from("assessment_items").delete().eq("id", item.id);
     if (err) return setError(err.message);
     update((d) => ({ ...d, items: d.items.filter((i) => i.id !== item.id) }));
+  };
+
+  // Sama seperti Cek CV di daftar pendaftar: tab dibuka sinkron agar tidak diblokir popup blocker
+  const openCv = async (c: Candidate) => {
+    if (!c.cv_storage_path || openingCvId) return;
+    const tab = window.open("", "_blank");
+    setOpeningCvId(c.id);
+    try {
+      const { data: signed } = await createClient()
+        .storage.from("cv-uploads")
+        .createSignedUrl(c.cv_storage_path, 600);
+      if (signed?.signedUrl && tab) tab.location.href = signed.signedUrl;
+      else {
+        tab?.close();
+        setError("CV gagal dibuka. Coba lagi.");
+      }
+    } finally {
+      setOpeningCvId(null);
+    }
   };
 
   const attendanceOf = (m: Meeting, applicantId: string): Attendance | null =>
@@ -332,6 +353,18 @@ export function GradebookPage({ divisions, defaultDivision, canAssess }: Gradebo
                           {c.fakultas || "-"}
                           {c.prodi && ` · ${c.prodi}`}
                         </p>
+                        {c.cv_storage_path && (
+                          <button
+                            type="button"
+                            onClick={() => openCv(c)}
+                            disabled={openingCvId === c.id}
+                            title={`Buka CV ${c.full_name || c.nim} di tab baru`}
+                            className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[#B22234] dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-md hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors cursor-pointer disabled:opacity-60"
+                          >
+                            <FileText className="w-3 h-3" />
+                            {openingCvId === c.id ? "Membuka..." : "Cek CV"}
+                          </button>
+                        )}
                       </td>
                       {data.meetings.map((m) => {
                         const status = attendanceOf(m, c.id);
