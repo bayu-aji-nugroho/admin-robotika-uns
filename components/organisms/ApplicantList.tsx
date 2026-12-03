@@ -52,8 +52,8 @@ export function getHasilOprec(item: RegistrationItem): HasilOprecMeta {
 
   const isComplete = step >= 6 && hasRegCode;
 
-  // 1. Jika data belum lengkap -> indikator oranye (Belum Lengkap)
-  if (!isComplete) {
+  // 1. Jika data belum lengkap -> indikator oranye (Belum Lengkap), kecuali sudah ditolak (mis. otomatis saat pengumuman)
+  if (!isComplete && (item.assessment_status || "").toLowerCase().trim() !== "ditolak") {
     return {
       type: "incomplete",
       label: "Belum Lengkap",
