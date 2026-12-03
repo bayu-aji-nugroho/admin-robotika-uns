@@ -23,6 +23,7 @@ interface RegistrationRow {
   id: string;
   full_name: string | null;
   nim: string | null;
+  user_email: string | null;
   whatsapp: string | null;
   prodi: string | null;
   angkatan: string | null;
@@ -56,6 +57,7 @@ const COLUMN_WIDTH: Partial<Record<ListColumnKey | "no" | "name", number>> = {
   no: 8,
   name: 38,
   nim: 20,
+  email: 46,
   prodi: 34,
   whatsapp: 24,
   status: 20,
@@ -96,7 +98,7 @@ export async function GET(request: Request) {
       supabase
         .from("view_registrations")
         .select(
-          "id, full_name, nim, whatsapp, prodi, angkatan, primary_division_id, primary_division_name, secondary_division_id, secondary_division_name, accepted_division_id, accepted_division_name, assessment_status"
+          "id, full_name, nim, user_email, whatsapp, prodi, angkatan, primary_division_id, primary_division_name, secondary_division_id, secondary_division_name, accepted_division_id, accepted_division_name, assessment_status"
         )
         .eq("status", "submitted"),
       supabase.from("interview_bookings").select("applicant_id, start_at, status, completed_at, interviewer_ids"),
@@ -139,6 +141,8 @@ export async function GET(request: Request) {
       switch (key) {
         case "nim":
           return r.nim || "-";
+        case "email":
+          return r.user_email || "-";
         case "prodi":
           return `${r.prodi || "-"}${r.angkatan ? ` (${r.angkatan})` : ""}`;
         case "whatsapp":

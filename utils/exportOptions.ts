@@ -9,6 +9,7 @@ export type InterviewFilter = "all" | "done" | "scheduled" | "none";
 
 export const LIST_COLUMNS = [
   { key: "nim", label: "NIM" },
+  { key: "email", label: "Email" },
   { key: "prodi", label: "Prodi (Angkatan)" },
   { key: "whatsapp", label: "WhatsApp" },
   { key: "primary", label: "Pilihan 1" },
@@ -24,6 +25,7 @@ export type ListColumnKey = (typeof LIST_COLUMNS)[number]["key"];
 /** Kolom bawaan daftar ringkas (sama dengan ekspor lama) */
 export const DEFAULT_LIST_COLUMNS: ListColumnKey[] = [
   "nim",
+  "email",
   "prodi",
   "whatsapp",
   "primary",
