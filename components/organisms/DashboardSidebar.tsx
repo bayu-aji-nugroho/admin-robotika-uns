@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { SidebarHeader } from "@/components/molecules/SidebarHeader";
 import { NavSection } from "@/components/molecules/NavSection";
 import { NavItem } from "@/components/atoms/NavItem";
-import { Sliders, Users, BarChart3, ShieldCheck, CalendarClock, BookOpen, Bell, Eye, QrCode, ClipboardCheck, Award } from "lucide-react";
+import { Sliders, Users, BarChart3, ShieldCheck, CalendarClock, BookOpen, Bell, Eye, QrCode, ClipboardCheck, Award, Wallet, Package } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { useLocalStorageValue } from "@/utils/useLocalStorageValue";
@@ -277,6 +277,24 @@ export function DashboardSidebar({
             icon={BarChart3}
             href="/dashboard/statistik"
             isActive={currentPath === "/dashboard/statistik"}
+            isCollapsed={isCollapsed}
+          />
+        </NavSection>
+
+        {/* Section # anggota: portal anggota di website (uang kas, peminjaman ruang/barang) */}
+        <NavSection title="anggota" isCollapsed={isCollapsed}>
+          <NavItem
+            label="Uang Kas"
+            icon={Wallet}
+            href="/dashboard/kas"
+            isActive={currentPath.startsWith("/dashboard/kas")}
+            isCollapsed={isCollapsed}
+          />
+          <NavItem
+            label="Peminjaman"
+            icon={Package}
+            href="/dashboard/peminjaman"
+            isActive={currentPath.startsWith("/dashboard/peminjaman")}
             isCollapsed={isCollapsed}
           />
         </NavSection>

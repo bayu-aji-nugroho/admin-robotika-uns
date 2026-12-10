@@ -71,6 +71,17 @@ export const ADMIN_PERMISSIONS = [
     description:
       "Menambah item penilaian serta mengisi nilai & catatan calon anggota di tab Penilaian, tanpa bisa mengubah keputusan penerimaan.",
   },
+  {
+    key: "kas.manage",
+    label: "Kelola uang kas",
+    description: "Mengatur nominal & bulan awal uang kas, serta menandai pembayaran kas anggota per bulan.",
+  },
+  {
+    key: "loans.manage",
+    label: "Kelola peminjaman",
+    description:
+      "Menyetujui/menolak pengajuan peminjaman ruang sekre & barang dari anggota, dan mengunggah Surat Edaran (SE) peminjaman.",
+  },
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number]["key"];
