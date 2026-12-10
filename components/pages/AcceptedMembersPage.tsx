@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Award, Loader2, UserPlus, X } from "lucide-react";
+import { Award, FileDown, Loader2, UserPlus, X } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
+import { downloadFromApi } from "@/utils/downloadFile";
 
 interface DivisionItem {
   id: string;
@@ -157,6 +158,13 @@ export function AcceptedMembersPage({ members: initial, divisions, canAssess, er
     (a, b) => Number(a === NON_TECH) - Number(b === NON_TECH) || a.localeCompare(b, "id")
   );
   const acceptedTotal = members.filter((m) => isAccepted(m)).length;
+  const [exporting, setExporting] = useState(false);
+  const exportDocx = async () => {
+    setExporting(true);
+    const err = await downloadFromApi("/api/export/accepted-docx", "Anggota_Diterima.docx");
+    setExporting(false);
+    if (err) setError(err);
+  };
   const [activeTeam, setActiveTeam] = useState(teams[0] ?? "");
   const acceptedIn = (team: string) =>
     members.filter((m) => divisions.some((d) => teamOf(d) === team && isAccepted(m, d.id))).length;
@@ -217,6 +225,7 @@ export function AcceptedMembersPage({ members: initial, divisions, canAssess, er
   return (
     <div className="flex-1 bg-[#F9F9F8] dark:bg-[#09090b] min-h-screen py-6 px-4 sm:px-8 transition-colors">
       <div className="max-w-5xl mx-auto space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
             <Award className="w-5 h-5 text-[#B22234] dark:text-rose-400" />
@@ -225,6 +234,17 @@ export function AcceptedMembersPage({ members: initial, divisions, canAssess, er
           <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
             {acceptedTotal} dari {members.length} pendaftar diterima. Pilih tim dan divisi, lalu ketik nama yang diterima.
           </p>
+        </div>
+          <button
+            type="button"
+            onClick={exportDocx}
+            disabled={exporting || acceptedTotal === 0}
+            title="Unduh daftar anggota diterima (Nama, NIM, Divisi) sebagai file Word"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:opacity-60 transition-colors cursor-pointer self-start sm:self-auto"
+          >
+            {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
+            Ekspor DOCX
+          </button>
         </div>
 
         {error && (
