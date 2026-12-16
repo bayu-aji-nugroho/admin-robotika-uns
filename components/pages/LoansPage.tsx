@@ -182,15 +182,23 @@ export function LoansPage({ loans: initial, seUrl: initialSeUrl, canManage }: Lo
                     <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                       {l.kind === "ruang" ? "Ruang Sekre" : `Barang: ${l.item}`}
                     </p>
-                    <p className="text-zinc-500">
-                      {l.requester_name} · diajukan {fmt(l.created_at)}
+                    <p className="text-zinc-700 dark:text-zinc-300">
+                      <span className="text-zinc-500">Peminjam:</span> <span className="font-semibold">{l.requester_name}</span>
                     </p>
+                    <p className="text-[11px] text-zinc-400">Diajukan {fmt(l.created_at)}</p>
                   </div>
                   <span className={`px-2 py-0.5 rounded font-semibold ${STATUS_META[l.status].className}`}>{STATUS_META[l.status].label}</span>
                 </div>
-                <p className="font-medium text-zinc-800 dark:text-zinc-200">
-                  {fmt(l.start_at)} – {fmt(l.end_at)}
-                </p>
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800">
+                  <div>
+                    <dt className="text-[11px] text-zinc-500">Waktu mulai</dt>
+                    <dd className="font-semibold text-zinc-900 dark:text-zinc-100">{fmt(l.start_at)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] text-zinc-500">Hingga (selesai)</dt>
+                    <dd className="font-semibold text-zinc-900 dark:text-zinc-100">{fmt(l.end_at)}</dd>
+                  </div>
+                </dl>
                 <p className="text-zinc-600 dark:text-zinc-400 whitespace-pre-line">{l.purpose}</p>
                 {l.admin_note && <p className="text-zinc-500 italic">Catatan: {l.admin_note}</p>}
                 {canManage && (

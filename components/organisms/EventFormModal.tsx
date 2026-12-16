@@ -36,7 +36,9 @@ export function EventFormModal({
   const [divisionId, setDivisionId] = useState("");
   // Acara gabungan: divisi tambahan selain divisi utama (maks 2, total 3)
   const [extraDivisionIds, setExtraDivisionIds] = useState<string[]>([]);
-  const [targetScope, setTargetScope] = useState<EventTargetScope>("open");
+  // Acara sekarang khusus anggota diterima (ACC), sesuai divisi penempatan
+  // Sisa OPREC: const [targetScope, setTargetScope] = useState<EventTargetScope>("open");
+  const targetScope: EventTargetScope = "accepted";
   const [eventDate, setEventDate] = useState(() =>
     toJakartaInputValue(event?.event_date ?? new Date().toISOString())
   );
@@ -228,8 +230,8 @@ export function EventFormModal({
                 onChange={(e) => {
                   setDivisionId(e.target.value);
                   setExtraDivisionIds((prev) => (e.target.value ? prev.filter((id) => id !== e.target.value) : []));
-                  // Divisi tertentu = peserta otomatis Pilihan 1-nya (sejalan dengan tab Penilaian); Semua Divisi = tercatat saat scan
-                  setTargetScope(e.target.value ? "registered_p1" : "open");
+                  // Sisa OPREC: Divisi tertentu = peserta Pilihan 1; Semua Divisi = tercatat saat scan
+                  // setTargetScope(e.target.value ? "registered_p1" : "open");
                 }}
                 className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:border-[#B22234] focus:ring-1 focus:ring-[#B22234] focus:outline-hidden"
               >
@@ -243,12 +245,19 @@ export function EventFormModal({
             </div>
 
             <div className="space-y-1.5">
-              <label
-                htmlFor="event-scope"
+              <span
+                id="event-scope-label"
                 className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
               >
                 Penerima Tiket QR
-              </label>
+              </span>
+              <p id="event-scope" className="px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                {TARGET_SCOPE_LABELS.accepted.replace("Calon Anggota", "Anggota")}
+                <span className="block text-[11px] text-zinc-500">
+                  {selectedDivisionId ? "Sesuai divisi penempatan yang dipilih." : "Semua anggota diterima dari semua divisi."}
+                </span>
+              </p>
+              {/* Sisa OPREC: pilihan penerima tiket QR
               <select
                 id="event-scope"
                 value={targetScope}
@@ -268,6 +277,7 @@ export function EventFormModal({
                   </option>
                 ))}
               </select>
+              */}
             </div>
           </div>
           )}
