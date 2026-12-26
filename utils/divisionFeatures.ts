@@ -2,7 +2,7 @@ import type { AdminPermission } from "@/utils/permissions";
 
 /**
  * Fitur yang bisa diberikan ke anggota per divisi kepengurusan (menu "Beri Akses Fitur ke Anggota").
- * Tambah fitur / divisi baru cukup di sini; tetap dibatasi fitur milik pemberi & daftar di grant_member_access.
+ * Tambah fitur / divisi baru di sini DAN di fungsi database division_feature_list (dicek grant_member_access).
  */
 export const DIVISION_FEATURES: Record<string, AdminPermission[]> = {
   Administrasi: ["applicants.view", "loans.manage", "events.manage"],
