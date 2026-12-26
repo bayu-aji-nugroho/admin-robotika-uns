@@ -13,7 +13,7 @@ import type {
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Buat Acara - Robotika Universitas Sebelas Maret",
+  title: "Absen - Robotika Universitas Sebelas Maret",
   description:
     "Kelola acara per divisi, data tiket QR calon anggota, dan pemindaian kehadiran.",
 };
@@ -40,7 +40,7 @@ export default async function AcaraRoute() {
     supabase
       .from("division_events")
       .select(
-        "id, title, description, division_id, extra_division_ids, target_scope, event_date, end_date, location, is_active, created_by, created_at, divisions(name, category)"
+        "id, title, description, division_id, extra_division_ids, target_scope, checkin_mode, event_kind, event_date, end_date, location, is_active, created_by, created_at, divisions(name, category)"
       )
       .order("event_date", { ascending: false }),
     supabase.from("event_attendances").select("event_id, status"),
@@ -84,6 +84,8 @@ export default async function AcaraRoute() {
       division_name: [divRel?.name || ev.division_id || "Semua Divisi", ...(ev.extra_division_ids || []).map((id: string) => divisionName.get(id) || id)].join(" + "),
       division_category: divRel?.category || "-",
       target_scope: (ev.target_scope as EventTargetScope) || "accepted",
+      checkin_mode: ev.checkin_mode === "dashboard" ? "dashboard" : "display_qr",
+      event_kind: ev.event_kind === "acara" ? "acara" : "absen",
       event_date: ev.event_date,
       end_date: ev.end_date,
       location: ev.location,

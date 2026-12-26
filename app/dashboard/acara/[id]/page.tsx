@@ -55,7 +55,7 @@ export default async function EventDetailRoute({ params }: PageProps) {
     supabase
       .from("division_events")
       .select(
-        "id, title, description, division_id, extra_division_ids, target_scope, event_date, end_date, location, is_active, created_by, created_at, divisions(name, category)"
+        "id, title, description, division_id, extra_division_ids, target_scope, checkin_mode, event_kind, event_date, end_date, location, is_active, created_by, created_at, divisions(name, category)"
       )
       .eq("id", eventId)
       .maybeSingle(),
@@ -103,6 +103,8 @@ export default async function EventDetailRoute({ params }: PageProps) {
     ].join(" + "),
     division_category: divRel?.category || "-",
     target_scope: (ev.target_scope as EventTargetScope) || "open",
+    checkin_mode: ev.checkin_mode === "dashboard" ? "dashboard" : "display_qr",
+    event_kind: ev.event_kind === "acara" ? "acara" : "absen",
     event_date: ev.event_date,
     end_date: ev.end_date,
     location: ev.location,

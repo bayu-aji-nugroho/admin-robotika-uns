@@ -115,7 +115,13 @@ export function EventDetailPage({
 
           {canManage && (
             <div className="pt-1 flex flex-wrap gap-2">
-              <EventSelfCheckinQr eventId={event.id} title={event.title} />
+              {event.checkin_mode === "dashboard" ? (
+                <span className="inline-flex items-center px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-600 dark:text-zinc-300">
+                  Absen lewat dashboard website anggota
+                </span>
+              ) : (
+                <EventSelfCheckinQr eventId={event.id} title={event.title} />
+              )}
               <Button
                 type="button"
                 variant="secondary"

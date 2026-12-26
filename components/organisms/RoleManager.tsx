@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { divisionOfRole } from "@/utils/divisionFeatures";
 import { Button } from "@/components/atoms/Button";
 import {
   Plus,
@@ -30,6 +31,8 @@ interface RoleManagerProps {
   initialRoles: AdminRoleItem[];
   initialMembers: RoleMemberItem[];
   currentEmail?: string;
+  /** Tombol tambahan di kiri "Tambah Role" (mis. Beri Akses Fitur) */
+  headerAction?: React.ReactNode;
 }
 
 const inputClass =
@@ -268,10 +271,14 @@ function AddMemberForm({
   );
 }
 
+/** Tab role: "Ketua/Anggota Divisi X" dikelompokkan per divisi, "Ketua Tim" sendiri, sisanya Umum */
+const roleGroup = (name: string) => divisionOfRole(name) ?? "Umum";
+
 export function RoleManager({
   initialRoles,
   initialMembers,
   currentEmail = "",
+  headerAction,
 }: RoleManagerProps) {
   const [roles, setRoles] = useState<AdminRoleItem[]>(initialRoles);
   const [members, setMembers] = useState<RoleMemberItem[]>(initialMembers);
@@ -292,6 +299,7 @@ export function RoleManager({
 
   const [addingMemberRoleId, setAddingMemberRoleId] = useState<string | null>(null);
   const [deletingRoleId, setDeletingRoleId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("Umum");
 
   const showAlert = (type: "success" | "error", message: string) => {
     setAlert({ type, message });
@@ -336,6 +344,7 @@ export function RoleManager({
     );
     if (created) {
       setRoles((prev) => [...prev, created]);
+      setActiveTab(roleGroup(created.name));
       setNewName("");
       setNewDescription("");
       setNewPermissions(["applicants.view"]);
@@ -362,6 +371,7 @@ export function RoleManager({
     );
     if (updated) {
       setRoles((prev) => prev.map((r) => (r.id === roleId ? updated : r)));
+      setActiveTab(roleGroup(updated.name));
       setEditingId(null);
     }
   };
@@ -430,6 +440,17 @@ export function RoleManager({
     }
   };
 
+  const roleGroups = [...new Set(roles.map((r) => roleGroup(r.name)))];
+  const countIn = (group: string) =>
+    members.filter((m) => !m.is_superadmin && roles.some((r) => r.id === m.role_id && roleGroup(r.name) === group)).length;
+  const tabs = [
+    { id: "Superadmin", label: "Superadmin", count: superadmins.length },
+    ...["Umum", "Tim", ...roleGroups.filter((g) => g !== "Umum" && g !== "Tim").sort()]
+      .filter((g) => roleGroups.includes(g))
+      .map((g) => ({ id: g, label: g, count: countIn(g) })),
+    ...(unassigned.length > 0 ? [{ id: "Tanpa Role", label: "Tanpa Role", count: unassigned.length }] : []),
+  ];
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -443,7 +464,8 @@ export function RoleManager({
               Buat role dengan hak akses tertentu, lalu berikan role tersebut ke pengurus lain.
             </p>
           </div>
-          {!showCreate && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {headerAction}
             <Button
               type="button"
               variant="primary"
@@ -454,7 +476,7 @@ export function RoleManager({
             >
               Tambah Role
             </Button>
-          )}
+          </div>
         </div>
 
         {alert && (
@@ -475,19 +497,49 @@ export function RoleManager({
           </div>
         )}
 
-        {/* Form Tambah Role */}
+        {/* Pop-up Tambah Role */}
         {showCreate && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-role-title"
+            onClick={() => !busy && setShowCreate(false)}
+            onKeyDown={(e) => e.key === "Escape" && !busy && setShowCreate(false)}
+          >
           <form
             onSubmit={handleCreateRole}
-            className="space-y-3 pt-3 border-t border-[#E4E4E7] dark:border-zinc-800"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl max-h-[90vh] overflow-y-auto space-y-3 p-5 bg-white dark:bg-zinc-900 border border-[#E4E4E7] dark:border-zinc-800 rounded-xl shadow-xl"
           >
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="create-role-title" className="text-sm sm:text-base font-bold text-[#18181b] dark:text-zinc-100">
+                Tambah Role
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                disabled={busy}
+                aria-label="Tutup"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {/* Pesan gagal ditampilkan di pop-up karena kartu header tertutup */}
+            {alert?.type === "error" && (
+              <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                {alert.message}
+              </p>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="Nama role, mis. Pewawancara"
+                placeholder="Nama role, mis. Anggota Divisi Bendahara"
                 maxLength={50}
+                autoFocus
                 className={inputClass}
                 disabled={busy}
                 required
@@ -518,10 +570,32 @@ export function RoleManager({
               </Button>
             </div>
           </form>
+          </div>
         )}
       </div>
 
+      {/* Tab per kelompok role agar tidak perlu menggulir panjang */}
+      <div role="tablist" aria-label="Kelompok role" className="flex gap-1.5 overflow-x-auto pb-1">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === t.id}
+            onClick={() => setActiveTab(t.id)}
+            className={`shrink-0 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+              activeTab === t.id
+                ? "border-[#B22234] bg-[#B22234] text-white"
+                : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-[#B22234]/50"
+            }`}
+          >
+            {t.label} <span className="font-mono opacity-75">{t.count}</span>
+          </button>
+        ))}
+      </div>
+
       {/* Superadmin */}
+      {activeTab === "Superadmin" && (
       <div className={`${cardClass} space-y-3`}>
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -548,6 +622,7 @@ export function RoleManager({
           ))}
         </div>
       </div>
+      )}
 
       {/* Daftar Role */}
       {roles.length === 0 ? (
@@ -555,7 +630,7 @@ export function RoleManager({
           Belum ada role. Klik &quot;Tambah Role&quot; untuk membuat role pertama.
         </div>
       ) : (
-        roles.map((role) => {
+        roles.filter((role) => roleGroup(role.name) === activeTab).map((role) => {
           const roleMembers = members.filter((m) => m.role_id === role.id && !m.is_superadmin);
           const isEditing = editingId === role.id;
 
@@ -731,7 +806,7 @@ export function RoleManager({
       )}
 
       {/* Admin tanpa role */}
-      {unassigned.length > 0 && (
+      {activeTab === "Tanpa Role" && unassigned.length > 0 && (
         <div className={`${cardClass} space-y-3`}>
           <div className="flex items-center gap-2">
             <X className="w-4 h-4 text-amber-600 dark:text-amber-400" />

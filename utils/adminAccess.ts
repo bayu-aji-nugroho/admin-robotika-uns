@@ -26,7 +26,7 @@ export async function getAdminAccess(
   const { data, error } = await supabase
     .from("admin_whitelist")
     .select(
-      "id, email, full_name, role_oprec, role_division, role_id, is_superadmin, is_active, admin_roles(permissions)"
+      "id, email, full_name, role_oprec, role_division, role_id, is_superadmin, is_active, custom_permissions, admin_roles(permissions)"
     )
     .eq("email", email.toLowerCase().trim())
     .eq("is_active", true)
@@ -38,7 +38,8 @@ export async function getAdminAccess(
 
   const isSuperadmin = Boolean(data.is_superadmin);
   const role = data.admin_roles as unknown as { permissions?: string[] } | null;
-  const rolePermissions = (role?.permissions || []) as AdminPermission[];
+  // Hak efektif = role + fitur tambahan per orang (diberikan kadiv/katim), sama dengan has_admin_permission
+  const rolePermissions = [...(role?.permissions || []), ...((data.custom_permissions as string[] | null) || [])] as AdminPermission[];
   // Viewer otomatis mendapat akses baca pendaftar (sama dengan has_admin_permission di database)
   const isViewer = !isSuperadmin && rolePermissions.includes("viewer.readonly");
   const effective: AdminPermission[] = isViewer ? ["viewer.readonly", "applicants.view"] : rolePermissions;

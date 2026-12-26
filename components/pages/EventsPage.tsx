@@ -20,6 +20,8 @@ import {
   DivisionEventSummary,
   DivisionOptionItem,
   TARGET_SCOPE_LABELS,
+  EVENT_KIND_LABELS,
+  type EventKind,
 } from "@/utils/divisionEvents.types";
 import { formatJakartaDateTime } from "@/utils/jakartaTime";
 
@@ -37,17 +39,22 @@ export function EventsPage({
   const router = useRouter();
   const [events, setEvents] = useState<DivisionEventSummary[]>(initialEvents);
   const [selectedDivision, setSelectedDivision] = useState<string>("all");
+  // Default hanya kategori Absen; "all" = Absen & Acara
+  const [selectedKind, setSelectedKind] = useState<EventKind | "all">("absen");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const filteredEvents = useMemo(() => {
-    if (selectedDivision === "all") return events;
     return events.filter(
       (ev) =>
-        !ev.division_id || ev.division_id === selectedDivision || ev.extra_division_ids.includes(selectedDivision)
+        (selectedKind === "all" || ev.event_kind === selectedKind) &&
+        (selectedDivision === "all" ||
+          !ev.division_id ||
+          ev.division_id === selectedDivision ||
+          ev.extra_division_ids.includes(selectedDivision))
     );
-  }, [events, selectedDivision]);
+  }, [events, selectedDivision, selectedKind]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -91,10 +98,10 @@ export function EventsPage({
           <div>
             <h1 className="flex items-center gap-2 text-lg sm:text-xl font-bold text-[#18181b] dark:text-zinc-100">
               <QrCode className="w-5 h-5 text-[#B22234] dark:text-rose-400" />
-              Buat Acara &amp; Presensi QR
+              Absen &amp; Presensi QR
             </h1>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              Buat acara per divisi untuk menyiapkan data tiket QR anggota dan
+              Buat absen (atau acara) per divisi untuk menyiapkan data tiket QR anggota dan
               memindai kehadiran via kamera.
             </p>
           </div>
@@ -108,7 +115,7 @@ export function EventsPage({
               icon={<Plus className="w-4 h-4" />}
               className="self-start sm:self-auto"
             >
-              Tambah Acara
+              Tambah Absen
             </Button>
           )}
         </div>
@@ -146,10 +153,26 @@ export function EventsPage({
                 </option>
               ))}
             </select>
+            <label htmlFor="filter-event-kind" className="sr-only">
+              Filter Kategori
+            </label>
+            <select
+              id="filter-event-kind"
+              value={selectedKind}
+              onChange={(e) => setSelectedKind(e.target.value as EventKind | "all")}
+              className="px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/70 rounded-lg text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:border-[#B22234] focus:ring-1 focus:ring-[#B22234] focus:outline-hidden cursor-pointer"
+            >
+              {(Object.keys(EVENT_KIND_LABELS) as EventKind[]).map((kind) => (
+                <option key={kind} value={kind}>
+                  {EVENT_KIND_LABELS[kind]} ({events.filter((ev) => ev.event_kind === kind).length})
+                </option>
+              ))}
+              <option value="all">Absen &amp; Acara</option>
+            </select>
           </div>
 
           <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
-            Menampilkan {filteredEvents.length} acara
+            Menampilkan {filteredEvents.length} {selectedKind === "acara" ? "acara" : "absen"}
           </span>
         </div>
 
@@ -169,8 +192,13 @@ export function EventsPage({
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#FCF2F3] dark:bg-rose-950/50 text-[#B22234] dark:text-rose-400 border border-[#F8D7DA] dark:border-rose-900/60">
-                        {ev.division_name}
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                          {EVENT_KIND_LABELS[ev.event_kind]}
+                        </span>
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#FCF2F3] dark:bg-rose-950/50 text-[#B22234] dark:text-rose-400 border border-[#F8D7DA] dark:border-rose-900/60">
+                          {ev.division_name}
+                        </span>
                       </span>
 
                       <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
@@ -271,7 +299,7 @@ export function EventsPage({
             </p>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
               {canManage
-                ? 'Klik tombol "Tambah Acara" untuk membuat acara divisi dan menyiapkan data tiket QR bagi calon anggota.'
+                ? 'Klik tombol "Tambah Absen" untuk membuat absen atau acara divisi dan menyiapkan data tiket QR bagi calon anggota.'
                 : "Acara divisi yang dibuat oleh admin akan muncul di sini."}
             </p>
           </div>

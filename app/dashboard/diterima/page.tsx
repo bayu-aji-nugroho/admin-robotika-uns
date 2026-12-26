@@ -8,7 +8,7 @@ import { getAdminAccess, hasPermission } from "@/utils/adminAccess";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Anggota Diterima - Robotika Universitas Sebelas Maret",
+  title: "Anggota - Robotika Universitas Sebelas Maret",
   description: "Tentukan calon anggota yang diterima per tim dan divisi.",
 };
 

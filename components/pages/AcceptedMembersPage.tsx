@@ -101,7 +101,7 @@ function NameInput({
             } else if (e.key === "Escape") setQuery("");
           }}
           placeholder={busy ? "Mengecek..." : `Ketik nama atau NIM untuk diterima di ${div.name}`}
-          aria-label={`Tambah anggota diterima ${div.name}`}
+          aria-label={`Tambah anggota ${div.name}`}
           role="combobox"
           aria-controls={`saran-${div.id}`}
           aria-expanded={q.length >= 2 && !busy}
@@ -229,7 +229,7 @@ export function AcceptedMembersPage({ members: initial, divisions, canAssess, er
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
             <Award className="w-5 h-5 text-[#B22234] dark:text-rose-400" />
-            Anggota Diterima
+            Anggota
           </h1>
           <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
             {acceptedTotal} dari {members.length} pendaftar diterima. Pilih tim dan divisi, lalu ketik nama yang diterima.
@@ -239,7 +239,7 @@ export function AcceptedMembersPage({ members: initial, divisions, canAssess, er
             type="button"
             onClick={exportDocx}
             disabled={exporting || acceptedTotal === 0}
-            title="Unduh daftar anggota diterima (Nama, NIM, Fakultas, Jabatan) sebagai file Word"
+            title="Unduh daftar anggota (Nama, NIM, Fakultas, Jabatan) sebagai file Word"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:opacity-60 transition-colors cursor-pointer self-start sm:self-auto"
           >
             {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}

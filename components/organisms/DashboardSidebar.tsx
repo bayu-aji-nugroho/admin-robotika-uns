@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { SidebarHeader } from "@/components/molecules/SidebarHeader";
 import { NavSection } from "@/components/molecules/NavSection";
 import { NavItem } from "@/components/atoms/NavItem";
-import { Sliders, Users, BarChart3, ShieldCheck, CalendarClock, BookOpen, Bell, Eye, QrCode, ClipboardCheck, Award, Wallet, Package } from "lucide-react";
+import { Sliders, Users, BarChart3, ShieldCheck, CalendarClock, BookOpen, Bell, Eye, QrCode, ClipboardCheck, Award, Wallet, Package, Settings, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { useLocalStorageValue } from "@/utils/useLocalStorageValue";
@@ -19,7 +19,35 @@ interface UserProfile {
   canAssignLimited?: boolean;
   /** Role Viewer: hanya lihat */
   isViewer?: boolean;
+  /** Hak efektif (role + fitur tambahan per orang); undefined = belum dimuat */
+  permissions?: string[];
 }
+
+export interface MenuItem {
+  label: string;
+  icon: LucideIcon;
+  href: string;
+  /** Cocok persis (bukan awalan path) */
+  exact?: boolean;
+  /** Tampil bila punya salah satu hak ini */
+  anyOf: string[];
+}
+
+export const GENERAL_MENU: MenuItem[] = [
+  { label: "Absen", icon: QrCode, href: "/dashboard/acara", anyOf: ["events.manage"] },
+  { label: "Anggota", icon: Award, href: "/dashboard/diterima", anyOf: ["applicants.view"] },
+  { label: "Notifikasi", icon: Bell, href: "/dashboard/notifikasi", exact: true, anyOf: ["announcements.send"] },
+  { label: "Uang Kas", icon: Wallet, href: "/dashboard/kas", anyOf: ["kas.manage"] },
+  { label: "Peminjaman", icon: Package, href: "/dashboard/peminjaman", anyOf: ["loans.manage"] },
+];
+
+export const OPREC_MENU: MenuItem[] = [
+  { label: "Pengaturan OPREC", icon: Sliders, href: "/dashboard/pengaturan", exact: true, anyOf: ["oprec.settings", "interview.manage"] },
+  { label: "Daftar Pendaftar", icon: Users, href: "/dashboard", exact: true, anyOf: ["applicants.view"] },
+  { label: "Jadwal Wawancara", icon: CalendarClock, href: "/dashboard/jadwal", anyOf: ["interview.schedule", "interview.sessions", "interview.manage"] },
+  { label: "Penilaian", icon: ClipboardCheck, href: "/dashboard/penilaian", anyOf: ["grades.manage", "applicants.assess"] },
+  { label: "Statistik", icon: BarChart3, href: "/dashboard/statistik", exact: true, anyOf: ["applicants.view"] },
+];
 
 interface DashboardSidebarProps {
   currentPath?: string;
@@ -45,6 +73,8 @@ export function DashboardSidebar({
       divisionRole: "pengurus",
     }
   );
+  // Menu yang disembunyikan superadmin untuk semua admin (href)
+  const [hiddenMenus, setHiddenMenus] = useState<string[]>([]);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isResizing, setIsResizing] = useState<boolean>(false);
 
@@ -105,9 +135,15 @@ export function DashboardSidebar({
         } = await supabase.auth.getUser();
 
         if (user && user.email) {
+          void supabase
+            .from("admin_settings")
+            .select("hidden_menus")
+            .eq("id", 1)
+            .maybeSingle()
+            .then(({ data }) => setHiddenMenus((data?.hidden_menus as string[] | null) || []));
           const { data: whitelistData } = await supabase
             .from("admin_whitelist")
-            .select("full_name, role_oprec, role_division, is_superadmin, admin_roles(permissions)")
+            .select("full_name, role_oprec, role_division, is_superadmin, custom_permissions, admin_roles(permissions)")
             .eq("email", user.email.toLowerCase())
             .maybeSingle();
 
@@ -129,6 +165,10 @@ export function DashboardSidebar({
                 "roles.assign_limited"
               )
             ),
+            permissions: [
+              ...((whitelistData?.admin_roles as unknown as { permissions?: string[] } | null)?.permissions || []),
+              ...((whitelistData?.custom_permissions as string[] | null) || []),
+            ],
             isViewer:
               !whitelistData?.is_superadmin &&
               Boolean(
@@ -159,6 +199,21 @@ export function DashboardSidebar({
       setIsLoggingOut(false);
     }
   };
+
+  // Menu disembunyikan bila tidak punya hak (sama dengan pengecekan di tiap halaman)
+  const can = (keys: string[]) =>
+    Boolean(profile.isSuperadmin || profile.isViewer || keys.some((k) => profile.permissions?.includes(k)));
+  const visible = (menu: MenuItem[]) => menu.filter((m) => can(m.anyOf) && !hiddenMenus.includes(m.href));
+  const renderItem = (m: MenuItem) => (
+    <NavItem
+      key={m.href}
+      label={m.label}
+      icon={m.icon}
+      href={m.href}
+      isActive={m.exact ? currentPath === m.href : currentPath.startsWith(m.href)}
+      isCollapsed={isCollapsed}
+    />
+  );
 
   return (
     <aside
@@ -203,101 +258,19 @@ export function DashboardSidebar({
         className={`flex-1 overflow-y-auto overflow-x-hidden ${isCollapsed ? "px-2 py-3 space-y-4" : "px-4 py-5 space-y-6"
           }`}
       >
-        {/* Section # general (Masih dalam development) */}
-        <NavSection title="general" emptyText="Masih dalam development" isCollapsed={isCollapsed} />
+        {/* Section # general: menu hanya tampil bila punya akses (superadmin & Viewer melihat semua) */}
+        {visible(GENERAL_MENU).length > 0 && (
+          <NavSection title="general" isCollapsed={isCollapsed}>
+            {visible(GENERAL_MENU).map(renderItem)}
+          </NavSection>
+        )}
 
         {/* Section # oprec */}
-        <NavSection title="oprec" isCollapsed={isCollapsed}>
-          {/* 1. Pengaturan OPREC */}
-          <NavItem
-            label="Pengaturan OPREC"
-            icon={Sliders}
-            href="/dashboard/pengaturan"
-            isActive={currentPath === "/dashboard/pengaturan"}
-            isCollapsed={isCollapsed}
-          />
-
-          {/* 2. Daftar Pendaftar (Tanpa label [n baru]) */}
-          <NavItem
-            label="Daftar Pendaftar"
-            icon={Users}
-            href="/dashboard"
-            isActive={currentPath === "/dashboard"}
-            isCollapsed={isCollapsed}
-          />
-
-          {/* 3. Jadwal Wawancara */}
-          <NavItem
-            label="Jadwal Wawancara"
-            icon={CalendarClock}
-            href="/dashboard/jadwal"
-            isActive={currentPath.startsWith("/dashboard/jadwal")}
-            isCollapsed={isCollapsed}
-          />
-
-          {/* 4. Buat Acara */}
-          <NavItem
-            label="Buat Acara"
-            icon={QrCode}
-            href="/dashboard/acara"
-            isActive={currentPath.startsWith("/dashboard/acara")}
-            isCollapsed={isCollapsed}
-          />
-
-          {/* Penilaian calon anggota per divisi Pilihan 1 */}
-          <NavItem
-            label="Penilaian"
-            icon={ClipboardCheck}
-            href="/dashboard/penilaian"
-            isActive={currentPath.startsWith("/dashboard/penilaian")}
-            isCollapsed={isCollapsed}
-          />
-
-          {/* Calon anggota diterima per tim */}
-          <NavItem
-            label="Anggota Diterima"
-            icon={Award}
-            href="/dashboard/diterima"
-            isActive={currentPath.startsWith("/dashboard/diterima")}
-            isCollapsed={isCollapsed}
-          />
-
-          {/* 5. Notifikasi Calon Anggota (lonceng di website) */}
-          <NavItem
-            label="Notifikasi"
-            icon={Bell}
-            href="/dashboard/notifikasi"
-            isActive={currentPath === "/dashboard/notifikasi"}
-            isCollapsed={isCollapsed}
-          />
-
-          {/* 5. Statistik */}
-          <NavItem
-            label="Statistik"
-            icon={BarChart3}
-            href="/dashboard/statistik"
-            isActive={currentPath === "/dashboard/statistik"}
-            isCollapsed={isCollapsed}
-          />
-        </NavSection>
-
-        {/* Section # anggota: portal anggota di website (uang kas, peminjaman ruang/barang) */}
-        <NavSection title="anggota" isCollapsed={isCollapsed}>
-          <NavItem
-            label="Uang Kas"
-            icon={Wallet}
-            href="/dashboard/kas"
-            isActive={currentPath.startsWith("/dashboard/kas")}
-            isCollapsed={isCollapsed}
-          />
-          <NavItem
-            label="Peminjaman"
-            icon={Package}
-            href="/dashboard/peminjaman"
-            isActive={currentPath.startsWith("/dashboard/peminjaman")}
-            isCollapsed={isCollapsed}
-          />
-        </NavSection>
+        {visible(OPREC_MENU).length > 0 && (
+          <NavSection title="oprec" isCollapsed={isCollapsed}>
+            {visible(OPREC_MENU).map(renderItem)}
+          </NavSection>
+        )}
 
         {/* Section # akses (Hanya superadmin: ketua umum, wakil ketua, developer) */}
         {(profile.isSuperadmin || profile.canAssignLimited) && (
@@ -309,6 +282,15 @@ export function DashboardSidebar({
               isActive={currentPath === "/dashboard/role"}
               isCollapsed={isCollapsed}
             />
+            {profile.isSuperadmin && (
+              <NavItem
+                label="Pengaturan"
+                icon={Settings}
+                href="/dashboard/menu"
+                isActive={currentPath === "/dashboard/menu"}
+                isCollapsed={isCollapsed}
+              />
+            )}
           </NavSection>
         )}
 

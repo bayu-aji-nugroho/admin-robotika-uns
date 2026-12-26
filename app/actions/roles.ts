@@ -442,3 +442,51 @@ export async function revokeLimitedRoleAction(memberId: string): Promise<ActionR
     return { success: false, error: err instanceof Error ? err.message : "Gagal mencabut akses." };
   }
 }
+
+// Kadiv/katim memberi akses web admin per fitur; aturan (hanya fitur yang dimiliki pemberi) ditegakkan RPC
+export interface FeatureGrantItem {
+  id: string;
+  email: string;
+  full_name: string | null;
+  custom_permissions: AdminPermission[];
+  /** Divisi kepengurusan, mis. "Bendahara" ("anggota" = data lama tanpa divisi) */
+  role_division: string | null;
+}
+
+export async function grantMemberAccessAction(input: {
+  email: string;
+  fullName?: string;
+  permissions: AdminPermission[];
+  division?: string | null;
+}): Promise<ActionResult<FeatureGrantItem>> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("grant_member_access", {
+      p_email: (input.email || "").trim(),
+      p_full_name: (input.fullName || "").trim() || null,
+      p_permissions: input.permissions.filter(isAdminPermission),
+      p_division: input.division || null,
+    });
+    if (error) {
+      return { success: false, error: error.message };
+    }
+    revalidateRolePages();
+    return { success: true, data: data as FeatureGrantItem };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Gagal memberi akses." };
+  }
+}
+
+export async function revokeMemberAccessAction(memberId: string): Promise<ActionResult<{ id: string }>> {
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("revoke_member_access", { p_member_id: memberId });
+    if (error) {
+      return { success: false, error: error.message };
+    }
+    revalidateRolePages();
+    return { success: true, data: { id: memberId } };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Gagal mencabut akses." };
+  }
+}

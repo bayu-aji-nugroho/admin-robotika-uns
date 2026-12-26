@@ -1,5 +1,21 @@
 export type EventTargetScope = "open" | "accepted" | "registered_p1" | "registered_all";
 
+/** Cara absensi: QR acara ditampilkan panitia, atau tombol absen di dashboard website anggota */
+export type EventCheckinMode = "display_qr" | "dashboard";
+
+export const CHECKIN_MODE_LABELS: Record<EventCheckinMode, string> = {
+  display_qr: "Display QR langsung",
+  dashboard: "Tampil di Dashboard",
+};
+
+/** Kategori acara (cara kerja sama, hanya pembeda) */
+export type EventKind = "absen" | "acara";
+
+export const EVENT_KIND_LABELS: Record<EventKind, string> = {
+  absen: "Absen",
+  acara: "Acara",
+};
+
 export interface DivisionOptionItem {
   id: string;
   name: string;
@@ -17,6 +33,8 @@ export interface DivisionEventSummary {
   division_name: string;
   division_category: string;
   target_scope: EventTargetScope;
+  checkin_mode: EventCheckinMode;
+  event_kind: EventKind;
   event_date: string;
   end_date: string | null;
   location: string | null;
@@ -122,7 +140,7 @@ export function mapAttendanceRow(row: AttendanceRow): EventAttendanceItem {
 
 export const TARGET_SCOPE_LABELS: Record<EventTargetScope, string> = {
   open: "Semua Calon Anggota (tercatat saat scan)",
-  accepted: "Calon Anggota Diterima (ACC)",
+  accepted: "Anggota",
   registered_p1: "Pendaftar Pilihan 1",
   registered_all: "Semua Pendaftar (Pilihan 1 & 2)",
 };

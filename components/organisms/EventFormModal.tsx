@@ -7,6 +7,9 @@ import { Button } from "@/components/atoms/Button";
 import {
   DivisionEventSummary,
   DivisionOptionItem,
+  CHECKIN_MODE_LABELS,
+  type EventKind,
+  type EventCheckinMode,
   EventTargetScope,
   TARGET_SCOPE_LABELS,
 } from "@/utils/divisionEvents.types";
@@ -19,7 +22,7 @@ interface EventFormModalProps {
   onCreated?: (result: { eventId: string; ticketsCreated: number }) => void;
   /** Mode edit: ubah nama, waktu, lokasi & catatan acara yang sudah ada (divisi & penerima tetap) */
   event?: DivisionEventSummary;
-  onSaved?: (patch: Pick<DivisionEventSummary, "title" | "event_date" | "end_date" | "location" | "description">) => void;
+  onSaved?: (patch: Pick<DivisionEventSummary, "title" | "event_date" | "end_date" | "location" | "description" | "checkin_mode" | "event_kind">) => void;
 }
 
 export function EventFormModal({
@@ -45,6 +48,8 @@ export function EventFormModal({
   const [endDate, setEndDate] = useState(event?.end_date ? toJakartaInputValue(event.end_date) : "");
   const [location, setLocation] = useState(event?.location ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
+  const [checkinMode, setCheckinMode] = useState<EventCheckinMode>(event?.checkin_mode ?? "display_qr");
+  const [eventKind, setEventKind] = useState<EventKind>(event?.event_kind ?? "absen");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,6 +102,8 @@ export function EventFormModal({
           end_date: endIso,
           location: location.trim() || null,
           description: description.trim() || null,
+          checkin_mode: checkinMode,
+          event_kind: eventKind,
         };
         const { error: updateError } = await supabase
           .from("division_events")
@@ -129,6 +136,14 @@ export function EventFormModal({
         event_id?: string;
         tickets_created?: number;
       };
+      // Cara absensi & kategori disimpan terpisah (RPC pembuat acara tidak menerima parameter ini)
+      if ((checkinMode !== "display_qr" || eventKind !== "absen") && payload.event_id) {
+        const { error: modeError } = await supabase
+          .from("division_events")
+          .update({ checkin_mode: checkinMode, event_kind: eventKind })
+          .eq("id", payload.event_id);
+        if (modeError) throw new Error(`Acara dibuat, tetapi cara absensi/kategori gagal disimpan: ${modeError.message}`);
+      }
 
       setTitle("");
       setDescription("");
@@ -172,7 +187,7 @@ export function EventFormModal({
               id="event-modal-title"
               className="text-sm sm:text-base font-bold text-[#18181b] dark:text-zinc-100"
             >
-              {isEdit ? "Edit Acara" : "Tambah Acara"}
+              {isEdit ? "Edit Absen" : "Tambah Absen"}
             </h2>
           </div>
           <button
@@ -196,6 +211,17 @@ export function EventFormModal({
               <span>{error}</span>
             </div>
           )}
+
+          {/* Default kategori Absen; dicentang = Acara */}
+          <label className="flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer w-fit">
+            <input
+              type="checkbox"
+              checked={eventKind === "acara"}
+              onChange={(e) => setEventKind(e.target.checked ? "acara" : "absen")}
+              className="w-4 h-4 accent-[#B22234]"
+            />
+            Acara
+          </label>
 
           <div className="space-y-1.5">
             <label
@@ -252,9 +278,9 @@ export function EventFormModal({
                 Penerima Tiket QR
               </span>
               <p id="event-scope" className="px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-                {TARGET_SCOPE_LABELS.accepted.replace("Calon Anggota", "Anggota")}
+                {TARGET_SCOPE_LABELS.accepted}
                 <span className="block text-[11px] text-zinc-500">
-                  {selectedDivisionId ? "Sesuai divisi penempatan yang dipilih." : "Semua anggota diterima dari semua divisi."}
+                  {selectedDivisionId ? "Sesuai divisi penempatan yang dipilih." : "Semua anggota dari semua divisi."}
                 </span>
               </p>
               {/* Sisa OPREC: pilihan penerima tiket QR
@@ -364,6 +390,37 @@ export function EventFormModal({
               />
             </div>
           </div>
+
+          <fieldset className="space-y-1.5">
+            <legend className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Cara absensi</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {(Object.keys(CHECKIN_MODE_LABELS) as EventCheckinMode[]).map((mode) => (
+                <label
+                  key={mode}
+                  className={`flex items-start gap-2 p-2.5 rounded-lg border text-xs cursor-pointer ${
+                    checkinMode === mode ? "border-[#B22234] bg-[#B22234]/5" : "border-zinc-200 dark:border-zinc-800"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="checkin-mode"
+                    value={mode}
+                    checked={checkinMode === mode}
+                    onChange={() => setCheckinMode(mode)}
+                    className="mt-0.5 accent-[#B22234]"
+                  />
+                  <span>
+                    <span className="block font-semibold text-zinc-900 dark:text-zinc-100">{CHECKIN_MODE_LABELS[mode]}</span>
+                    <span className="block text-[11px] text-zinc-500">
+                      {mode === "display_qr"
+                        ? "Panitia menampilkan QR acara di layar, anggota memindai dengan HP."
+                        : "Anggota menekan \"Absen Sekarang\" di dashboard website, 30 menit sebelum mulai s.d. acara selesai."}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           <div className="space-y-1.5">
             <label
